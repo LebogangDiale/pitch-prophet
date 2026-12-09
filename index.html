@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en" data-bs-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitch Prophet – Free football predictions</title>
+<meta name="description" content="Predict scores, check team form and head-to-head, and climb the leaderboard. Free to play.">
+<meta name="theme-color" content="#0A1020">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Pitch Prophet – Predict. Analyse. Win.">
+<meta property="og:description" content="Free football score predictions. Beat your friends and climb the leaderboard.">
+<meta property="og:image" content="https://lebogangdiale.github.io/pitch-prophet/og.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="style.css" rel="stylesheet">
+</head>
+<body>
+<nav class="navbar border-bottom sticky-top"><div class="container wrap">
+<a class="navbar-brand d-flex align-items-center gap-2" href="#"><img src="icon.png" alt="" width="34" height="34" class="rounded-circle"><span>Pitch Prophet</span></a>
+<button id="authBtn" class="btn btn-sm btn-outline-light">Log in</button></div></nav>
+<main class="container wrap pb-5">
+<div class="nav nav-underline my-3" id="tabs">
+<button class="nav-link active" data-t="m">Matches</button><button class="nav-link" data-t="t">Tables</button>
+<button class="nav-link" data-t="r">Leaderboard</button><button class="nav-link" data-t="p">My picks</button></div>
+<div id="view"></div>
+<p class="small text-secondary text-center mt-4 mb-1">Free to play. 18+. No prizes, no betting.</p>
+<p class="small text-center mb-0" style="color:#6c7a99">Football data provided by the Football-Data.org API</p>
+<p class="small text-center mt-1"><a href="legal.html#privacy" class="link-secondary">Privacy</a> · <a href="legal.html#terms" class="link-secondary">Terms</a></p>
+</main>
+<div class="modal fade" id="mm" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+<div class="modal-header"><h2 class="modal-title fs-6" id="mt"></h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+<div class="modal-body" id="mb"></div></div></div></div>
+<div class="modal fade" id="am" tabindex="-1"><div class="modal-dialog"><form class="modal-content" id="af">
+<div class="modal-header"><h2 class="modal-title fs-6" id="at">Log in</h2><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+<div class="modal-body d-grid gap-2">
+<button type="button" class="btn btn-light fw-semibold" id="gg"><b style="color:#4285F4">G</b>&nbsp; Continue with Google</button><div class="text-center small text-secondary" id="or">or use email</div>
+<input id="un" class="form-control" placeholder="Username" maxlength="20" autocomplete="username" hidden>
+<input id="em" type="email" class="form-control" placeholder="Email" required autocomplete="email">
+<input id="pw" type="password" class="form-control" placeholder="Password (6+ characters)" minlength="6" required autocomplete="current-password">
+<button type="button" class="btn btn-link text-secondary btn-sm text-start p-0" id="fp">Forgot password?</button>
+<label class="form-check small" id="agew" hidden><input type="checkbox" class="form-check-input" id="age"> I am 18 or older and accept the <a href="legal.html#privacy" target="_blank" class="link-light">privacy notice</a></label>
+<div class="text-danger small" id="ae"></div>
+<button class="btn btn-accent" id="go">Log in</button>
+<button type="button" class="btn btn-link text-secondary btn-sm" id="sw">No account? Sign up</button></div></form></div></div>
+<div class="modal fade" id="sm" tabindex="-1"><div class="modal-dialog"><div class="modal-content">
+<div class="modal-header"><h2 class="modal-title fs-6">Your account</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+<div class="modal-body d-grid gap-2">
+<div><b id="acn"></b><div class="small text-secondary" id="ace"></div></div>
+<button class="btn btn-outline-light" id="mp">My profile &amp; badges</button>
+<a class="btn btn-outline-warning" id="adm" href="admin.html" hidden>Open admin page</a>
+<button class="btn btn-outline-light" id="dl">Download my data</button>
+<button class="btn btn-outline-light" id="lo">Log out</button>
+<hr class="my-2">
+<div class="small text-secondary">Permanently delete your account, predictions and points. This cannot be undone.</div>
+<input id="dpw" type="password" class="form-control" placeholder="Confirm with your password" autocomplete="current-password">
+<div class="text-danger small" id="dme"></div>
+<button class="btn btn-outline-danger" id="del">Delete my account</button>
+</div></div></div></div>
+<div class="modal fade" id="pm" tabindex="-1"><div class="modal-dialog modal-dialog-scrollable"><div class="modal-content">
+<div class="modal-header"><h2 class="modal-title fs-6" id="pt">Profile</h2><button class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button></div>
+<div class="modal-body" id="pb"></div></div></div></div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
