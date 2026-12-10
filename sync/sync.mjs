@@ -4,7 +4,9 @@
 // 3) updates player stats, streaks, badges and weekly/monthly boards
 // 4) crowns the Prophet of the Week
 import admin from "firebase-admin";
-admin.initializeApp({ credential: admin.credential.cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+// The service account secret sometimes arrives with real line breaks inside the private key; repair that before parsing.
+const fixJson = s => s.trim().replace(/"(?:[^"\\]|\\.)*"/gs, m => m.replace(/\r/g, "").replace(/\n/g, "\\n").replace(/\t/g, "\\t"));
+admin.initializeApp({ credential: admin.credential.cert(JSON.parse(fixJson(process.env.FIREBASE_SERVICE_ACCOUNT))) });
 const db = admin.firestore(), inc = n => admin.firestore.FieldValue.increment(n), TOKEN = process.env.FOOTBALL_DATA_TOKEN, DAY = 864e5, now = Date.now();
 const COMPS = { PL: "EPL", CL: "UCL" }; // add more free-tier codes here, e.g. PD (La Liga), SA (Serie A)
 const iso = d => new Date(d).toISOString().slice(0, 10);
