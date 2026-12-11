@@ -1,6 +1,7 @@
 import { firebaseConfig as C } from "./firebase-config.js";
+import { initTips } from "./tips.js";
 const live = !C.apiKey.startsWith("YOUR"), $ = s => document.querySelector(s), H = 36e5, DAY = 864e5;
-const HS = { matches: "m", tables: "t", leaderboard: "r", picks: "p" };
+const HS = { matches: "m", tables: "t", leaderboard: "r", picks: "p", tips: "x" };
 let fb, db, auth, user = null, M = [], P = {}, tab = HS[location.hash.slice(1)] || "m", mode = "login", pend = false, busy = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = d => new Date(d).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -108,11 +109,12 @@ async function openProfile(uid) {
 }
 const vp = () => !user ? "<p class='text-secondary mt-3'>Log in to make and view your predictions.</p>" : (Object.values(P).map(p => M.find(m => m.id == p.matchId)).filter(Boolean).map(row).join("") || "<p class='text-secondary mt-3'>No predictions yet. Open a match to make one.</p>");
 async function render() {
-  $("#view").innerHTML = await ({ m: vm, t: vt, r: vr, p: vp }[tab])();
+  $("#view").innerHTML = await ({ m: vm, t: vt, r: vr, p: vp, x: () => T.view() }[tab])();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.t == tab));
 }
 const ui = () => { $("#authBtn").textContent = user ? "👤 " + user.name : "Log in"; };
 const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
+const T = initTips({ live, esc, fmt, $, fb: () => fb, db: () => db, user: () => user, M: () => M, modal, render: () => render(), login: () => { setMode("login"); modal("#am").show(); } });
 
 function lines(t) {
   const l = mine(t).slice(0, 5);
@@ -154,6 +156,8 @@ async function del() {
       const s = await fb.getDocs(fb.query(fb.collection(db, "predictions"), fb.where("uid", "==", u.uid)));
       await Promise.all(s.docs.map(d => fb.deleteDoc(d.ref)));
       await Promise.allSettled(boardKeys().map(k => fb.deleteDoc(fb.doc(db, "boards", k, "entries", u.uid))));
+      for (const [col, f] of [["tips", "by"], ["tipLikes", "uid"], ["reports", "by"]]) { const q = await fb.getDocs(fb.query(fb.collection(db, col), fb.where(f, "==", u.uid))); await Promise.allSettled(q.docs.map(d => fb.deleteDoc(d.ref))); }
+      await fb.deleteDoc(fb.doc(db, "tipsters", u.uid)).catch(() => { });
       await fb.deleteDoc(fb.doc(db, "users", u.uid));
       await fb.deleteUser(u);
     } else { try { localStorage.removeItem("pp_p"); } catch (e) { } user = null; P = {}; ui(); render(); }
@@ -161,6 +165,7 @@ async function del() {
   } catch (x) { $("#dme").textContent = MSG[x.code] || "Could not delete. Check your password and try again."; }
 }
 document.addEventListener("click", async e => {
+  if (await T.handle(e)) return;
   const t = e.target.closest("[data-t]"), r = e.target.closest("[data-id].mrow"), sv = e.target.closest("#sv");
   if (t) { tab = t.dataset.t; location.hash = Object.keys(HS).find(k => HS[k] == tab); render(); }
   else if (sv) {
