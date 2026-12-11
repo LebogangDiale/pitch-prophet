@@ -38,6 +38,30 @@ async function syncMatches() {
   }
 }
 
+// ---------- API-Football (api-sports.io): PSL and any other leagues you add ----------
+const AF_LEAGUES = { 288: "PSL" }; // API-Football league ids. Add more here, e.g. 39 = EPL, 2 = Champions League (do not repeat a league that football-data.org already syncs)
+const afDoc = x => {
+  const ft = x.score?.fulltime, fin = ["FT", "AET", "PEN"].includes(x.fixture.status.short) && ft?.home != null; // 90-minute score
+  const doc = { home: x.teams.home.name, away: x.teams.away.name, date: Date.parse(x.fixture.date), status: fin ? "FT" : "NS" };
+  if (fin) { doc.hg = ft.home; doc.ag = ft.away; }
+  return doc;
+};
+async function syncApiFootball() {
+  const key = process.env.API_FOOTBALL_KEY; if (!key) return console.log("API-Football: no API_FOOTBALL_KEY secret set, skipping");
+  const d0 = new Date(now), season = d0.getUTCMonth() >= 6 ? d0.getUTCFullYear() : d0.getUTCFullYear() - 1;
+  for (const [id, name] of Object.entries(AF_LEAGUES)) {
+    try {
+      const r = await fetch(`https://v3.football.api-sports.io/fixtures?league=${id}&season=${season}&from=${iso(now - 120 * DAY)}&to=${iso(now + 21 * DAY)}`, { headers: { "x-apisports-key": key } });
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      const j = await r.json(), errs = Array.isArray(j.errors) ? j.errors : Object.values(j.errors || {});
+      if (errs.length) throw new Error(errs.join("; "));
+      const b = db.batch();
+      for (const x of j.response) b.set(db.collection("matches").doc("af_" + x.fixture.id), { comp: name, ...afDoc(x) }, { merge: true });
+      await b.commit(); console.log("API-Football", name, "season", season + ":", j.response.length, "fixtures synced");
+    } catch (e) { console.error("API-Football", name, e.message); }
+  }
+}
+
 const sign = (h, a) => Math.sign(h - a);
 function newBadges(u) {
   const d = u.d, t = k => (d[k] || 0) + (u.inc[k] || 0), best = u.best ?? d.best ?? 0, have = new Set(d.badges || []), add = [];
@@ -146,6 +170,7 @@ async function flagReported() { // 3 or more reports hides a tip until a moderat
 }
 
 await syncMatches();
+await syncApiFootball();
 await awardPoints().catch(e => console.error("scoring", e.message));
 await settleTips().catch(e => console.error("tips", e.message));
 await flagReported().catch(e => console.error("reports", e.message));
