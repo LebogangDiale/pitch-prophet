@@ -19,6 +19,14 @@
 <button id="add" class="btn btn-accent w-100 mt-2">Add fixtures</button>
 <h3 class="sec">Matches (set results here)</h3>
 <div id="list"></div>
+<h3 class="sec">Prophet Tips: post an official tip</h3>
+<div class="d-grid gap-2">
+<select id="of" class="form-select" aria-label="Fixture"></select><select id="ok" class="form-select" aria-label="Market"></select><select id="op" class="form-select" aria-label="Pick"></select>
+<input id="oo" class="form-control" inputmode="decimal" placeholder="Decimal odds, for example 1.85">
+<button id="opost" class="btn btn-accent">Post official tip</button></div>
+<h3 class="sec">Tips waiting for approval</h3><div id="tpend"></div>
+<h3 class="sec">Reported or flagged tips</h3><div id="trep"></div>
+<h3 class="sec">Suspended accounts</h3><div id="tsus"></div>
 </div>
 </main>
 <script type="module">
@@ -51,13 +59,55 @@ document.addEventListener("click", async e => {
     }
   } catch (x) { $("#msg").textContent = "Error: " + x.message; }
 });
+const MK = { "1X2": "Match Winner", DC: "Double Chance", OU25: "Over/Under 2.5 goals", BTTS: "Both Teams To Score" };
+const PK = { "1X2": ["H", "D", "A"], DC: ["1X", "12", "X2"], OU25: ["O", "U"], BTTS: ["Y", "N"] };
+const lab = t => ({ "1X2": { H: t.home, D: "Draw", A: t.away }, DC: { "1X": t.home + " or draw", "12": t.home + " or " + t.away, X2: "Draw or " + t.away }, OU25: { O: "Over 2.5 goals", U: "Under 2.5 goals" }, BTTS: { Y: "Both teams to score", N: "Not both teams to score" } })[t.market][t.pick];
+let UP = [];
+const g = (c, ...w) => s.getDocs(s.query(s.collection(db, c), ...w));
+const bt = (cls, attrs, label) => `<button class="btn btn-sm ${cls}" ${attrs}>${label}</button>`;
+const trow = (t, btns) => `<div class="card bg-transparent mb-2 p-2"><div class="small text-secondary">${t.official ? "OFFICIAL" : "COMMUNITY"} · ${esc(t.byName)} · ${esc(t.comp)} · ${fmt(t.ko)}</div><div class="fw-semibold">${esc(t.home)} v ${esc(t.away)}</div><div class="small">${MK[t.market]}: <b>${esc(lab(t))}</b> @ ${Number(t.odds).toFixed(2)} · ${esc(t.status)}${t.result ? " · " + esc(t.result) : ""}</div><div class="d-flex gap-2 mt-2 flex-wrap">${btns}</div></div>`;
+const susBtn = t => t.official ? "" : bt("btn-outline-danger", `data-susp="${t.by}" data-name="${esc(t.byName)}"`, "Suspend author");
+function fillOp() {
+  const m = UP.find(x => x.id == $("#of").value), k = $("#ok").value; if (!m) { $("#op").innerHTML = ""; return; }
+  $("#op").innerHTML = PK[k].map(p => `<option value="${p}">${esc(lab({ market: k, pick: p, home: m.home, away: m.away }))}</option>`).join("");
+}
+async function tips() {
+  UP = (await g("matches")).docs.map(d => ({ id: d.id, ...d.data() })).filter(m => m.status != "FT" && m.date > Date.now() + 6e5).sort((a, b) => a.date - b.date).slice(0, 60);
+  $("#of").innerHTML = UP.map(m => `<option value="${m.id}">${esc(m.home)} v ${esc(m.away)} · ${fmt(m.date)}</option>`).join("");
+  $("#ok").innerHTML = Object.entries(MK).map(([k, v]) => `<option value="${k}">${v}</option>`).join(""); fillOp();
+  const P = (await g("tips", s.where("status", "==", "pending"))).docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.at - b.at);
+  $("#tpend").innerHTML = P.map(t => trow(t, bt("btn-accent", `data-ts="approved" data-tid="${t.id}"`, "Approve") + bt("btn-outline-light", `data-ts="rejected" data-tid="${t.id}"`, "Reject") + susBtn(t))).join("") || "<p class='small text-secondary'>Nothing waiting.</p>";
+  const C = {}; (await g("reports")).docs.forEach(d => { const r = d.data(); (C[r.tid] = C[r.tid] || []).push(r.reason); });
+  const F = (await g("tips", s.where("status", "==", "flagged"))).docs.map(d => d.id);
+  const docs = await Promise.all([...new Set([...Object.keys(C), ...F])].map(id => s.getDoc(s.doc(db, "tips", id))));
+  const R = docs.filter(d => d.exists() && ["approved", "flagged"].includes(d.data().status)).map(d => ({ id: d.id, ...d.data() }));
+  $("#trep").innerHTML = R.map(t => trow(t, `<span class="small text-warning w-100">${(C[t.id] || []).length} report(s): ${[...new Set(C[t.id] || [])].join(", ") || "flagged"}</span>` + bt("btn-accent", `data-ts="approved" data-keep="1" data-tid="${t.id}"`, "Keep") + bt("btn-outline-light", `data-ts="removed" data-tid="${t.id}"`, "Remove") + (t.result ? "" : bt("btn-outline-light", `data-void="${t.id}"`, "Void")) + susBtn(t))).join("") || "<p class='small text-secondary'>No reports.</p>";
+  $("#tsus").innerHTML = (await g("suspended")).docs.map(d => `<div class="d-flex justify-content-between align-items-center border-bottom py-2"><span>${esc(d.data().name || d.id)}</span>${bt("btn-outline-light", `data-unsusp="${d.id}"`, "Reinstate")}</div>`).join("") || "<p class='small text-secondary'>None.</p>";
+}
+document.addEventListener("change", e => { if (e.target.id == "of" || e.target.id == "ok") fillOp(); });
+document.addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  try {
+    if (b.dataset.ts) await s.updateDoc(s.doc(db, "tips", b.dataset.tid), b.dataset.keep ? { status: b.dataset.ts, reviewed: true } : { status: b.dataset.ts });
+    else if (b.dataset.void) await s.updateDoc(s.doc(db, "tips", b.dataset.void), { result: "void" });
+    else if (b.dataset.susp) { if (!confirm("Suspend this person from tips, likes, reports and predictions?")) return; await s.setDoc(s.doc(db, "suspended", b.dataset.susp), { name: b.dataset.name, at: Date.now() }); }
+    else if (b.dataset.unsusp) await s.deleteDoc(s.doc(db, "suspended", b.dataset.unsusp));
+    else if (b.id == "opost") {
+      const m = UP.find(x => x.id == $("#of").value), odds = parseFloat($("#oo").value.replace(",", ".")), mk = $("#ok").value;
+      if (!m || !(odds >= 1.01 && odds <= 50)) { $("#msg").textContent = "Choose a fixture and enter decimal odds between 1.01 and 50."; return; }
+      await s.setDoc(s.doc(db, "tips", "official_" + m.id + "_" + mk), { matchId: m.id, home: m.home, away: m.away, comp: m.comp, ko: m.date, market: mk, pick: $("#op").value, odds: Math.round(odds * 100) / 100, by: auth.currentUser.uid, byName: "Pitch Prophet", official: true, status: "approved", result: null, counted: false, likes: 0, at: Date.now() });
+      $("#oo").value = ""; $("#msg").textContent = "Official tip posted.";
+    } else return;
+    tips();
+  } catch (x) { $("#msg").textContent = "Error: " + x.message; }
+});
 f.onAuthStateChanged(auth, async u => {
   if (!u) { $("#msg").textContent = "Log in on the main page first, then open this page again."; return; }
   let ok = false;
   try { ok = (await s.getDoc(s.doc(db, "admins", u.uid))).exists(); }
   catch (x) { $("#msg").innerHTML = "Could not check admin status: " + esc(x.message) + "<br>Your user ID is:<br><b class='user-select-all text-break'>" + esc(u.uid) + "</b>"; return; }
   if (!ok) { $("#msg").innerHTML = "You are not set up as admin yet. Your user ID is:<br><b class='user-select-all text-break'>" + esc(u.uid) + "</b>"; return; }
-  $("#msg").textContent = "Admin ready."; $("#panel").hidden = false; list();
+  $("#msg").textContent = "Admin ready."; $("#panel").hidden = false; list(); tips();
 });
 </script>
 </body>
