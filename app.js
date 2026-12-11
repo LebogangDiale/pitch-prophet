@@ -60,7 +60,10 @@ function tbl(c) {
 // ---- views ----
 const row = m => `<div class="mrow" data-id="${m.id}"><div class="tm">${nm(m.home)}${dots(m.home)}</div><div class="sc">${m.status == "FT" ? `<b>${m.hg} – ${m.ag}</b><small>${m.comp} · FT</small>` : `<small>${m.comp}</small><small>${fmt(m.date)}</small>`}${isDaily(m) && m.status != "FT" ? '<small class="dp">⚡ 2× points</small>' : ""}${P[m.id] ? `<small class="ac">Your pick ${P[m.id].h}–${P[m.id].a}</small>` : ""}</div><div class="tm r">${nm(m.away)}${dots(m.away)}</div></div>`;
 const banner = () => user ? "" : `<div class="welcome"><img src="logo.jpg" alt="Pitch Prophet" width="88" height="88"><div><b>Predict. Analyse. Win.</b><p>Pick the scores, beat your friends and climb the leaderboard. Free to play.</p><button class="btn btn-accent btn-sm" id="join">Sign up free</button></div></div>`;
-const vm = () => banner() + strip() + dailyCard() + hero() + `<h3 class="sec">Upcoming</h3>${M.filter(m => m.status != "FT").map(row).join("") || "<p class='text-secondary'>No upcoming matches.</p>"}<h3 class="sec">Recent results</h3>${FT().reverse().slice(0, 8).map(row).join("")}`;
+const vm = () => {
+  const n = Date.now(), up = M.filter(m => m.status != "FT" && m.date > n), wait = M.filter(m => m.status != "FT" && m.date <= n && n - m.date < 3 * 864e5);
+  return banner() + strip() + dailyCard() + hero() + `<h3 class="sec">Upcoming</h3>${up.map(row).join("") || "<p class='text-secondary'>No upcoming matches.</p>"}${wait.length ? `<h3 class="sec">Played, awaiting final score</h3>${wait.map(row).join("")}` : ""}<h3 class="sec">Recent results</h3>${FT().reverse().slice(0, 8).map(row).join("")}`;
+};
 const vt = () => [...new Set(M.map(m => m.comp))].map(c => `<h3 class="sec">${esc(c)}</h3><table class="table table-sm align-middle"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${tbl(c).map((r, i) => `<tr><td>${i + 1}</td><td>${nm(r.t)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf - r.ga}</td><td><b>${r.pts}</b></td></tr>`).join("")}</tbody></table>`).join("");
 const BADGE = {
   first: ["🎯", "First Blood", "Get your first result right"], sharp: ["🔭", "Sharpshooter", "Nail an exact score"],
