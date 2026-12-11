@@ -100,6 +100,53 @@ async function crownProphet() {
   console.log("Prophet of the Week:", t.data().username);
 }
 
+// ---------- Prophet Tips: settle, tally, flag ----------
+const judge = (mk, pk, hg, ag) => mk === "1X2" ? pk === (hg > ag ? "H" : hg < ag ? "A" : "D")
+  : mk === "DC" ? (pk === "1X" ? hg >= ag : pk === "X2" ? hg <= ag : hg !== ag)
+  : mk === "OU25" ? (pk === "O" ? hg + ag > 2.5 : hg + ag < 2.5)
+  : mk === "BTTS" ? (pk === "Y" ? hg > 0 && ag > 0 : !(hg > 0 && ag > 0)) : null;
+const TIP_PTS = 10; // Prophet Tips points per verified win (kept separate from match-prediction points)
+async function flush(ops) {
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = db.batch();
+    for (const [r, data, mode] of ops.slice(i, i + 400)) mode === "d" ? b.delete(r) : mode === "u" ? b.update(r, data) : b.set(r, data, { merge: true });
+    await b.commit();
+  }
+}
+async function settleTips() {
+  const ops = [], T = new Map(), O = { won: 0, lost: 0, void: 0 }, alive = new Map();
+  const exists = async uid => { if (!alive.has(uid)) alive.set(uid, (await db.collection("users").doc(uid).get()).exists); return alive.get(uid); };
+  for (const d of (await db.collection("tips").where("status", "==", "pending").get()).docs) {
+    const t = d.data();
+    if (!(await exists(t.by))) ops.push([d.ref, null, "d"]); // author deleted their account
+    else if (t.ko < now) ops.push([d.ref, { status: "rejected" }, "u"]); // never approved before kickoff
+  }
+  for (const d of (await db.collection("tips").where("status", "==", "approved").where("counted", "==", false).get()).docs) {
+    const t = d.data();
+    if (!t.official && !(await exists(t.by))) { ops.push([d.ref, null, "d"]); continue; }
+    let res = t.result; // an admin may already have voided it
+    if (!res) {
+      const ms = await db.collection("matches").doc(t.matchId).get();
+      if (!ms.exists) res = "void";
+      else { const m = ms.data(); if (Math.abs(m.date - t.ko) > 12 * 36e5) res = "void"; else if (m.status === "FT") res = judge(t.market, t.pick, m.hg, m.ag) ? "won" : "lost"; }
+    }
+    if (!res) continue;
+    ops.push([d.ref, { result: res, counted: true }, "u"]);
+    if (t.official) O[res]++; else { const b = T.get(t.by) || { username: t.byName, won: 0, lost: 0, void: 0 }; b[res]++; T.set(t.by, b); }
+  }
+  for (const [uid, b] of T) ops.push([db.collection("tipsters").doc(uid), { username: b.username, won: inc(b.won), lost: inc(b.lost), void: inc(b.void), pts: inc(b.won * TIP_PTS) }, "s"]);
+  if (O.won + O.lost + O.void) ops.push([db.collection("meta").doc("official"), { won: inc(O.won), lost: inc(O.lost), void: inc(O.void) }, "s"]);
+  await flush(ops); console.log("tips: applied", ops.length, "changes");
+}
+async function flagReported() { // 3 or more reports hides a tip until a moderator reviews it
+  const c = {}, ops = [];
+  (await db.collection("reports").get()).docs.forEach(d => { const id = d.data().tid; c[id] = (c[id] || 0) + 1; });
+  for (const [id, n] of Object.entries(c)) if (n >= 3) { const s = await db.collection("tips").doc(id).get(); if (s.exists && s.data().status === "approved" && !s.data().reviewed) ops.push([s.ref, { status: "flagged" }, "u"]); }
+  await flush(ops);
+}
+
 await syncMatches();
 await awardPoints().catch(e => console.error("scoring", e.message));
+await settleTips().catch(e => console.error("tips", e.message));
+await flagReported().catch(e => console.error("reports", e.message));
 await crownProphet().catch(e => console.error("prophet", e.message));
