@@ -234,6 +234,27 @@ async function gdelt(domains) {
   if (!ok) throw new Error("GDELT unreachable: " + last);
   return out;
 }
+// Currents API (free key, no daily delay, commercial use allowed with attribution and a link to the source): more reliable than GDELT from GitHub's servers.
+async function currents(key) {
+  const Q = ["football", '"Premier League"', '"Champions League"', 'PSL OR "Kaizer Chiefs" OR "Orlando Pirates" OR "Mamelodi Sundowns" OR "Bafana Bafana"', '"La Liga" OR "Serie A" OR Bundesliga OR "Ligue 1"', 'AFCON OR "CAF Champions League" OR "African football"', "football transfer"];
+  const out = []; let ok = 0, last = "";
+  for (const q of Q) {
+    try {
+      const r = await fetch("https://api.currentsapi.services/v1/search?" + new URLSearchParams({ keywords: q, language: "en", page_size: "20" }), { headers: { Authorization: "Bearer " + key, "User-Agent": "PitchProphetBot/1.0 (+https://pitchprophet.co.za)" }, signal: AbortSignal.timeout(30000) });
+      const text = await r.text(); if (!r.ok) throw new Error("HTTP " + r.status + " " + text.slice(0, 80).replace(/\s+/g, " "));
+      const j = JSON.parse(text); if (j.status && j.status !== "ok") throw new Error(String(j.msg || j.message || j.status).slice(0, 100));
+      for (const n of j.news || []) {
+        const t = Date.parse(String(n.published || "").replace(/^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d) ([+-]\d\d)(\d\d)$/, "$1T$2$3:$4")); let dom = "";
+        try { dom = new URL(n.url).hostname.replace(/^www\./, ""); } catch (e) { }
+        if (!isNaN(t) && dom) out.push({ url: n.url, title: n.title, domain: dom, seendate: new Date(t).toISOString().replace(/[-:]|\.\d+/g, "") });
+      }
+      ok++;
+    } catch (e) { last = e.message + (e.cause ? " [" + (e.cause.code || e.cause.message) + "]" : ""); console.error("news currents:", q.slice(0, 24), "-", last); }
+    await sleep(1500);
+  }
+  if (!ok) throw new Error("Currents: " + last);
+  return out;
+}
 async function rebuildFeed() {
   const items = (await db.collection("news").orderBy("publishedAt", "desc").limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.status === "published").slice(0, 120).map(toItem);
   await db.collection("meta").doc("newsFeed").set({ items, at: Date.now() });
@@ -244,7 +265,7 @@ async function syncNews() {
   if (cfg.paused) { await st.set({ at: now, ok: true, paused: true, fetched: 0, added: 0, error: "" }); return; }
   let fetched = 0, added = 0, error = "";
   try {
-    const arts = await gdelt(domains), seen = new Set(), recent = (await db.collection("news").orderBy("publishedAt", "desc").limit(400).get()).docs.map(d => ({ id: d.id, w: words(d.data().title) }));
+    const arts = process.env.CURRENTS_API_KEY ? await currents(process.env.CURRENTS_API_KEY) : await gdelt(domains), seen = new Set(), recent = (await db.collection("news").orderBy("publishedAt", "desc").limit(400).get()).docs.map(d => ({ id: d.id, w: words(d.data().title) }));
     const have = new Set(recent.map(r => r.id)), ops = [];
     fetched = arts.length;
     for (const a of arts.sort((x, y) => (y.seendate || "").localeCompare(x.seendate || ""))) {
