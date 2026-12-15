@@ -5,6 +5,8 @@
 // 4) crowns the Prophet of the Week
 import admin from "firebase-admin";
 import { createHash } from "node:crypto";
+import https from "node:https";
+import http from "node:http";
 // The service account secret sometimes arrives with real line breaks inside the private key; repair that before parsing.
 const fixJson = s => s.trim().replace(/"(?:[^"\\]|\\.)*"/gs, m => m.replace(/\r/g, "").replace(/\n/g, "\\n").replace(/\t/g, "\\t"));
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(fixJson(process.env.FIREBASE_SERVICE_ACCOUNT))) });
@@ -203,6 +205,14 @@ const srcName = d => { const k = Object.keys(SRC).find(x => d === x || d.endsWit
 const toItem = x => ({ id: x.id, t: x.title, u: x.url, d: x.source, p: x.publishedAt, c: x.cat, cs: x.cats || [x.cat], b: !!x.breaking, f: !!x.featured, ...(x.note ? { n: x.note } : {}) });
 // NEWS-END
 
+// GDELT is slow to accept connections from cloud servers. Node's built-in fetch gives up after 10 seconds, so use a patient request instead.
+const httpGet = (url, ms = 60000) => new Promise((resolve, reject) => {
+  const req = (url.startsWith("https") ? https : http).get(url, { headers: { "User-Agent": "PitchProphetBot/1.0 (+https://pitchprophet.co.za)" }, timeout: ms }, r => {
+    let d = ""; r.setEncoding("utf8"); r.on("data", c => d += c); r.on("end", () => resolve(d)); r.on("error", reject);
+  });
+  req.on("timeout", () => req.destroy(Object.assign(new Error("no response in " + ms / 1000 + "s"), { code: "ETIMEDOUT" })));
+  req.on("error", reject);
+});
 async function gdelt(domains) {
   const out = []; let ok = 0, last = "";
   for (let i = 0; i < domains.length; i += 8) {
@@ -211,11 +221,10 @@ async function gdelt(domains) {
     for (let t = 0; t < 3; t++) {
       let text = "";
       try {
-        const r = await fetch(url, { headers: { "User-Agent": "PitchProphetBot/1.0 (+https://pitchprophet.co.za)" }, signal: AbortSignal.timeout(30000) });
-        text = await r.text(); out.push(...(JSON.parse(text).articles || [])); ok++; break;
+        text = await httpGet(url, 60000); out.push(...(JSON.parse(text).articles || [])); ok++; break;
       } catch (e) {
         // "fetch failed" hides the real reason in e.cause (timeout, DNS, connection reset, certificate...)
-        last = e.name === "SyntaxError" ? "GDELT replied: " + text.slice(0, 100).replace(/\s+/g, " ") : e.message + (e.cause ? " [" + (e.cause.code || e.cause.message) + "]" : "");
+        last = e.name === "SyntaxError" ? "GDELT replied: " + text.slice(0, 100).replace(/\s+/g, " ") : e.message + (e.code ? " [" + e.code + "]" : e.cause ? " [" + (e.cause.code || e.cause.message) + "]" : "");
         console.error("news chunk", i / 8 + 1, "try", t + 1, "-", last);
         await sleep(5000 * (t + 1));
       }
