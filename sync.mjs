@@ -4,6 +4,7 @@
 // 3) updates player stats, streaks, badges and weekly/monthly boards
 // 4) crowns the Prophet of the Week
 import admin from "firebase-admin";
+import { createHash } from "node:crypto";
 // The service account secret sometimes arrives with real line breaks inside the private key; repair that before parsing.
 const fixJson = s => s.trim().replace(/"(?:[^"\\]|\\.)*"/gs, m => m.replace(/\r/g, "").replace(/\n/g, "\\n").replace(/\t/g, "\\t"));
 admin.initializeApp({ credential: admin.credential.cert(JSON.parse(fixJson(process.env.FIREBASE_SERVICE_ACCOUNT))) });
@@ -111,6 +112,7 @@ async function awardPoints() {
   console.log("scored", todo.length, "matches for", U.size, "players");
 }
 
+
 async function crownProphet() {
   const prev = wkey(now - 7 * DAY), ref = db.collection("meta").doc("prophet");
   let cur = await ref.get();
@@ -169,9 +171,89 @@ async function flagReported() { // 3 or more reports hides a tip until a moderat
   await flush(ops);
 }
 
+// ---------- Football news (headline + publisher + link only; no article text or images are copied) ----------
+// NEWS-START
+const NEWS_DOMAINS = ["bbc.co.uk", "bbc.com", "skysports.com", "theguardian.com", "espn.com", "goal.com", "kickoff.com", "supersport.com", "news24.com", "timeslive.co.za", "iol.co.za", "citizen.co.za", "sabcnews.com", "90min.com", "fourfourtwo.com", "football365.com", "independent.co.uk", "farpost.co.za"];
+const SRC = { "bbc.co.uk": "BBC Sport", "bbc.com": "BBC Sport", "skysports.com": "Sky Sports", "theguardian.com": "The Guardian", "espn.com": "ESPN", "goal.com": "Goal", "kickoff.com": "KickOff", "supersport.com": "SuperSport", "news24.com": "News24", "timeslive.co.za": "TimesLIVE", "iol.co.za": "IOL", "citizen.co.za": "The Citizen", "sabcnews.com": "SABC News", "90min.com": "90min", "fourfourtwo.com": "FourFourTwo", "football365.com": "Football365", "independent.co.uk": "The Independent", "farpost.co.za": "FARPost" };
+const POS = /\b(football|soccer|premier league|champions league|europa league|conference league|la liga|serie a|bundesliga|ligue 1|psl|betway premiership|premiership|fifa|uefa|caf|afcon|world cup|striker|midfielder|goalkeeper|defender|winger|transfer (news|window|target|deal|rumou?rs?)|fa cup|carabao|hat-?trick|clean sheet|bafana|amakhosi|chiefs|pirates|sundowns|arsenal|chelsea|liverpool|man city|man utd|manchester|tottenham|spurs|newcastle|everton|barcelona|real madrid|atl[eé]tico|juventus|bayern|dortmund|psg|ajax|benfica)\b/i;
+const NEG = /\b(nfl|nba|wnba|mlb|nhl|quarterback|super bowl|touchdown|college football|cfb|ncaa|rugby|cricket|afl|nrl|golf|tennis|formula 1|f1|ufc|boxing|baseball|basketball|hockey|olympics?|springboks|all blacks)\b/i;
+const RULES = [
+  ["South African Football", /\b(psl|betway premiership|premier soccer league|bafana|amakhosi|kaizer chiefs|orlando pirates|mamelodi sundowns|sundowns|stellenbosch fc|supersport united|cape town city|royal am|sekhukhune|golden arrows|richards bay|chippa united|polokwane city|magesi|ts galaxy|amazulu|banyana|nedbank cup|mtn8)\b/i],
+  ["Injuries & Team News", /\b(injur\w*|ruled out|sidelined|hamstring|fitness (doubt|test)|suspen\w*|team news|line-?ups?)\b/i],
+  ["Transfer News", /\b(transfer\w*|signs?|signing|signed|loan|bid for|agrees? (deal|terms)|linked|rumou?rs?|release clause|medical|joins?|set to join|extends? contract|contract extension)\b/i],
+  ["Champions League", /\b(champions league|ucl)\b/i],
+  ["Premier League", /\b(premier league|arsenal|chelsea|liverpool|man(chester)? (united|utd|city)|tottenham|spurs|newcastle|aston villa|everton|west ham|brighton|brentford|fulham|wolves|crystal palace|nottingham forest|bournemouth|leeds|burnley|sunderland)\b/i],
+  ["La Liga", /\b(la liga|real madrid|barcelona|atl[eé]tico|sevilla|real betis|villarreal|athletic bilbao|real sociedad|girona)\b/i],
+  ["Serie A", /\b(serie a|juventus|inter milan|ac milan|napoli|as roma|lazio|atalanta|fiorentina)\b/i],
+  ["Bundesliga", /\b(bundesliga|bayern|dortmund|leverkusen|rb leipzig|eintracht|stuttgart)\b/i],
+  ["Ligue 1", /\b(ligue 1|psg|paris saint-germain|marseille|lyon|lille|monaco)\b/i],
+  ["African Football", /\b(caf|afcon|africa cup of nations|african|super eagles|pharaohs|atlas lions|black stars)\b/i],
+  ["International Football", /\b(world cup|euro 20\d\d|nations league|fifa|uefa|national team|qualifier|copa)\b/i]
+];
+function classify(title) {
+  if (NEG.test(title) || !POS.test(title)) return null;
+  const cats = RULES.filter(([, re]) => re.test(title)).map(([n]) => n).slice(0, 3);
+  return cats.length ? cats : ["International Football"];
+}
+const normTitle = t => t.toLowerCase().replace(/\s[-|–—]\s[^-|–—]{2,30}$/, "").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+const words = t => new Set(normTitle(t).split(" ").filter(w => w.length > 2));
+function similar(a, b) { let n = 0; for (const w of a) if (b.has(w)) n++; const u = a.size + b.size - n; return u > 0 && n / u >= 0.75; }
+const parseSeen = s => { const m = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z$/.exec(s || ""); return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6]) : null; };
+const srcName = d => { const k = Object.keys(SRC).find(x => d === x || d.endsWith("." + x)); return k ? SRC[k] : d.replace(/^www\./, ""); };
+const toItem = x => ({ id: x.id, t: x.title, u: x.url, d: x.source, p: x.publishedAt, c: x.cat, cs: x.cats || [x.cat], b: !!x.breaking, f: !!x.featured, ...(x.note ? { n: x.note } : {}) });
+// NEWS-END
+
+async function gdelt(domains) {
+  const out = [];
+  for (let i = 0; i < domains.length; i += 8) {
+    const q = `(football OR soccer OR PSL) (${domains.slice(i, i + 8).map(d => "domain:" + d).join(" OR ")}) sourcelang:english`;
+    const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=artlist&format=json&maxrecords=250&timespan=1d&sort=datedesc`;
+    for (let t = 0; t < 2; t++) {
+      const r = await fetch(url, { headers: { "User-Agent": "PitchProphetBot/1.0 (+https://pitchprophet.co.za)" } }), text = await r.text();
+      try { out.push(...(JSON.parse(text).articles || [])); break; }
+      catch (e) { if (t === 1) throw new Error("GDELT: " + text.slice(0, 100).replace(/\s+/g, " ")); await sleep(7000); }
+    }
+    await sleep(6000); // GDELT allows about one request every 5 seconds
+  }
+  return out;
+}
+async function rebuildFeed() {
+  const items = (await db.collection("news").orderBy("publishedAt", "desc").limit(300).get()).docs.map(d => ({ id: d.id, ...d.data() })).filter(x => x.status === "published").slice(0, 120).map(toItem);
+  await db.collection("meta").doc("newsFeed").set({ items, at: Date.now() });
+}
+async function syncNews() {
+  const cfgS = await db.collection("newsConfig").doc("main").get(), cfg = cfgS.exists ? cfgS.data() : {}, st = db.collection("meta").doc("newsStatus");
+  const domains = cfg.domains?.length ? cfg.domains : NEWS_DOMAINS, auto = cfg.autoPublish !== false;
+  if (cfg.paused) { await st.set({ at: now, ok: true, paused: true, fetched: 0, added: 0, error: "" }); return; }
+  let fetched = 0, added = 0, error = "";
+  try {
+    const arts = await gdelt(domains), seen = new Set(), recent = (await db.collection("news").orderBy("publishedAt", "desc").limit(400).get()).docs.map(d => ({ id: d.id, w: words(d.data().title) }));
+    const have = new Set(recent.map(r => r.id)), ops = [];
+    fetched = arts.length;
+    for (const a of arts.sort((x, y) => (y.seendate || "").localeCompare(x.seendate || ""))) {
+      if (added >= 60) break;
+      const dom = (a.domain || "").toLowerCase(), pub = parseSeen(a.seendate), title = (a.title || "").replace(/\s+/g, " ").trim();
+      if (!/^https?:\/\//.test(a.url || "") || !title || title.length > 220 || !pub || !domains.some(d => dom === d || dom.endsWith("." + d))) continue;
+      const cats = classify(title); if (!cats) continue;
+      const id = createHash("sha1").update(a.url).digest("hex").slice(0, 20), w = words(title);
+      if (have.has(id) || seen.has(id) || recent.some(r => similar(w, r.w))) continue;
+      seen.add(id); recent.push({ id, w });
+      ops.push([db.collection("news").doc(id), { title, url: a.url, source: srcName(dom), domain: dom, publishedAt: pub, cat: cats[0], cats, status: auto ? "published" : "pending", breaking: false, featured: false, auto: true, at: Date.now() }, "s"]);
+      added++;
+    }
+    await flush(ops);
+    const old = await db.collection("news").where("publishedAt", "<", now - 14 * DAY).limit(400).get();   // keep two weeks of headlines
+    await flush(old.docs.filter(d => !d.data().featured).map(d => [d.ref, null, "d"]));
+    await rebuildFeed();
+  } catch (e) { error = e.message; console.error("news", e.message); }
+  await st.set({ at: Date.now(), ok: !error, paused: false, fetched, added, error });
+  console.log("news: collected", fetched, "added", added, error ? "(error: " + error + ")" : "");
+}
+
 await syncMatches();
 await syncApiFootball();
 await awardPoints().catch(e => console.error("scoring", e.message));
 await settleTips().catch(e => console.error("tips", e.message));
 await flagReported().catch(e => console.error("reports", e.message));
 await crownProphet().catch(e => console.error("prophet", e.message));
+await syncNews().catch(e => console.error("news", e.message));
