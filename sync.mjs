@@ -204,17 +204,25 @@ const toItem = x => ({ id: x.id, t: x.title, u: x.url, d: x.source, p: x.publish
 // NEWS-END
 
 async function gdelt(domains) {
-  const out = [];
+  const out = []; let ok = 0, last = "";
   for (let i = 0; i < domains.length; i += 8) {
     const q = `(football OR soccer OR PSL) (${domains.slice(i, i + 8).map(d => "domain:" + d).join(" OR ")}) sourcelang:english`;
     const url = `https://api.gdeltproject.org/api/v2/doc/doc?query=${encodeURIComponent(q)}&mode=artlist&format=json&maxrecords=250&timespan=1d&sort=datedesc`;
-    for (let t = 0; t < 2; t++) {
-      const r = await fetch(url, { headers: { "User-Agent": "PitchProphetBot/1.0 (+https://pitchprophet.co.za)" } }), text = await r.text();
-      try { out.push(...(JSON.parse(text).articles || [])); break; }
-      catch (e) { if (t === 1) throw new Error("GDELT: " + text.slice(0, 100).replace(/\s+/g, " ")); await sleep(7000); }
+    for (let t = 0; t < 3; t++) {
+      let text = "";
+      try {
+        const r = await fetch(url, { headers: { "User-Agent": "PitchProphetBot/1.0 (+https://pitchprophet.co.za)" }, signal: AbortSignal.timeout(30000) });
+        text = await r.text(); out.push(...(JSON.parse(text).articles || [])); ok++; break;
+      } catch (e) {
+        // "fetch failed" hides the real reason in e.cause (timeout, DNS, connection reset, certificate...)
+        last = e.name === "SyntaxError" ? "GDELT replied: " + text.slice(0, 100).replace(/\s+/g, " ") : e.message + (e.cause ? " [" + (e.cause.code || e.cause.message) + "]" : "");
+        console.error("news chunk", i / 8 + 1, "try", t + 1, "-", last);
+        await sleep(5000 * (t + 1));
+      }
     }
     await sleep(6000); // GDELT allows about one request every 5 seconds
   }
+  if (!ok) throw new Error("GDELT unreachable: " + last);
   return out;
 }
 async function rebuildFeed() {
