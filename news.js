@@ -32,5 +32,6 @@ export function initNews(c) {
     const b = e.target.closest("[data-ncat]"); if (!b) return false;
     cat = b.dataset.ncat; c.render(); return true;
   }
-  return { view, handle, ensure, breaking, latest };
+  const byCat = (k, n) => (items || []).filter(x => (x.cs || [x.c]).includes(k)).slice(0, n);
+  return { view, handle, ensure, breaking, latest, byCat };
 }
