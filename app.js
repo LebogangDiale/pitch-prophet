@@ -1,8 +1,9 @@
 import { firebaseConfig as C } from "./firebase-config.js";
 import { initTips } from "./tips.js";
 import { initNews } from "./news.js";
+import { initTransfers } from "./transfers.js";
 const live = !C.apiKey.startsWith("YOUR"), $ = s => document.querySelector(s), H = 36e5, DAY = 864e5;
-const HS = { matches: "m", tables: "t", leaderboard: "r", picks: "p", tips: "x", news: "n" };
+const HS = { matches: "m", tables: "t", leaderboard: "r", picks: "p", tips: "x", news: "n", transfers: "f" };
 let fb, db, auth, user = null, M = [], P = {}, tab = HS[location.hash.slice(1)] || "m", mode = "login", pend = false, busy = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = d => new Date(d).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -63,7 +64,7 @@ const row = m => `<div class="mrow" data-id="${m.id}"><div class="tm">${nm(m.hom
 const banner = () => user ? "" : `<div class="welcome"><img src="logo.jpg" alt="Pitch Prophet" width="88" height="88"><div><b>Predict. Analyse. Win.</b><p>Pick the scores, beat your friends and climb the leaderboard. Free to play.</p><button class="btn btn-accent btn-sm" id="join">Sign up free</button></div></div>`;
 const vm = () => {
   const n = Date.now(), up = M.filter(m => m.status != "FT" && m.date > n), wait = M.filter(m => m.status != "FT" && m.date <= n && n - m.date < 3 * 864e5);
-  return banner() + N.breaking() + strip() + dailyCard() + hero() + N.latest() + `<h3 class="sec">Upcoming</h3>${up.map(row).join("") || "<p class='text-secondary'>No upcoming matches.</p>"}${wait.length ? `<h3 class="sec">Played, awaiting final score</h3>${wait.map(row).join("")}` : ""}<h3 class="sec">Recent results</h3>${FT().reverse().slice(0, 8).map(row).join("")}`;
+  return banner() + N.breaking() + strip() + dailyCard() + hero() + N.latest() + TR.home() + `<h3 class="sec">Upcoming</h3>${up.map(row).join("") || "<p class='text-secondary'>No upcoming matches.</p>"}${wait.length ? `<h3 class="sec">Played, awaiting final score</h3>${wait.map(row).join("")}` : ""}<h3 class="sec">Recent results</h3>${FT().reverse().slice(0, 8).map(row).join("")}`;
 };
 const vt = () => [...new Set(M.map(m => m.comp))].map(c => `<h3 class="sec">${esc(c)}</h3><table class="table table-sm align-middle"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${tbl(c).map((r, i) => `<tr><td>${i + 1}</td><td>${nm(r.t)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf - r.ga}</td><td><b>${r.pts}</b></td></tr>`).join("")}</tbody></table>`).join("");
 const BADGE = {
@@ -113,13 +114,14 @@ async function openProfile(uid) {
 }
 const vp = () => !user ? "<p class='text-secondary mt-3'>Log in to make and view your predictions.</p>" : (Object.values(P).map(p => M.find(m => m.id == p.matchId)).filter(Boolean).map(row).join("") || "<p class='text-secondary mt-3'>No predictions yet. Open a match to make one.</p>");
 async function render() {
-  if (tab == "m" || tab == "n") await N.ensure();
-  $("#view").innerHTML = await ({ m: vm, t: vt, r: vr, p: vp, x: () => T.view(), n: () => N.view() }[tab])();
+  if (tab == "m" || tab == "n" || tab == "f") await Promise.all([N.ensure(), TR.ensure()]);
+  $("#view").innerHTML = await ({ m: vm, t: vt, r: vr, p: vp, x: () => T.view(), n: () => N.view(), f: () => TR.view() }[tab])();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.t == tab));
 }
 const ui = () => { $("#authBtn").textContent = user ? "👤 " + user.name : "Log in"; };
 const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
 const N = initNews({ live, esc, $, fb: () => fb, db: () => db, render: () => render() });
+const TR = initTransfers({ live, esc, $, fb: () => fb, db: () => db, render: () => render(), news: N });
 const T = initTips({ live, esc, fmt, $, fb: () => fb, db: () => db, user: () => user, M: () => M, modal, render: () => render(), login: () => { setMode("login"); modal("#am").show(); } });
 
 function lines(t) {
@@ -172,6 +174,7 @@ async function del() {
 }
 document.addEventListener("click", async e => {
   if (await N.handle(e)) return;
+  if (await TR.handle(e)) return;
   if (await T.handle(e)) return;
   const t = e.target.closest("[data-t]"), r = e.target.closest("[data-id].mrow"), sv = e.target.closest("#sv");
   if (t) { tab = t.dataset.t; location.hash = Object.keys(HS).find(k => HS[k] == tab); render(); }
