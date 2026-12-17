@@ -32,6 +32,8 @@ export function initNews(c) {
     const b = e.target.closest("[data-ncat]"); if (!b) return false;
     cat = b.dataset.ncat; c.render(); return true;
   }
+  const home = () => { const L = items || [], big = L.find(n => n.f && !n.b) || L.find(n => !n.b); if (!big) return ""; return `<h3 class="sec">Featured news</h3>${card(big, true)}${L.filter(n => !n.b && n !== big).slice(0, 3).map(n => card(n)).join("")}<button class="pill mb-2" data-t="n">All news →</button>`; };
+  const count24 = () => (items || []).filter(n => Date.now() - n.p < 864e5).length;
   const byCat = (k, n) => (items || []).filter(x => (x.cs || [x.c]).includes(k)).slice(0, n);
-  return { view, handle, ensure, breaking, latest, byCat };
+  return { view, handle, ensure, breaking, latest, byCat, home, count24 };
 }
