@@ -115,6 +115,20 @@ async function awardPoints() {
 }
 
 
+// Community predictions: anonymous totals per upcoming match. Individual picks are never exposed.
+async function crowdStats() {
+  const up = (await db.collection("matches").where("status", "==", "NS").get()).docs.filter(d => d.data().date > now && d.data().date < now + 14 * DAY); let n = 0;
+  for (const d of up) {
+    const ps = (await db.collection("predictions").where("matchId", "==", d.id).get()).docs.map(p => p.data()), cw = { n: ps.length, h: 0, d: 0, a: 0 }, tally = {}; let sh = 0, sa = 0;
+    for (const p of ps) { p.h > p.a ? cw.h++ : p.h < p.a ? cw.a++ : cw.d++; sh += p.h; sa += p.a; const k = p.h + "-" + p.a; tally[k] = (tally[k] || 0) + 1; }
+    const top = (Object.entries(tally).sort((x, y) => y[1] - x[1])[0] || [""])[0], prev = d.data().crowd;
+    if (!ps.length ? prev : (!prev || prev.n !== cw.n || prev.top !== top || prev.h !== cw.h || prev.d !== cw.d || prev.a !== cw.a)) {
+      await d.ref.update({ crowd: ps.length ? { ...cw, top, avgH: +(sh / cw.n).toFixed(1), avgA: +(sa / cw.n).toFixed(1) } : admin.firestore.FieldValue.delete() }); n++;
+    }
+  }
+  console.log("crowd: updated", n, "of", up.length, "upcoming matches");
+}
+
 async function crownProphet() {
   const prev = wkey(now - 7 * DAY), ref = db.collection("meta").doc("prophet");
   let cur = await ref.get();
@@ -291,6 +305,7 @@ async function syncNews() {
 await syncMatches();
 await syncApiFootball();
 await awardPoints().catch(e => console.error("scoring", e.message));
+await crowdStats().catch(e => console.error("crowd", e.message));
 await settleTips().catch(e => console.error("tips", e.message));
 await flagReported().catch(e => console.error("reports", e.message));
 await crownProphet().catch(e => console.error("prophet", e.message));
