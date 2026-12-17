@@ -2,9 +2,11 @@ import { firebaseConfig as C } from "./firebase-config.js";
 import { initTips } from "./tips.js";
 import { initNews } from "./news.js";
 import { initTransfers } from "./transfers.js";
+import { initPreview } from "./preview.js";
+import { initHome } from "./home.js";
 const live = !C.apiKey.startsWith("YOUR"), $ = s => document.querySelector(s), H = 36e5, DAY = 864e5;
-const HS = { matches: "m", tables: "t", leaderboard: "r", picks: "p", tips: "x", news: "n", transfers: "f" };
-let fb, db, auth, user = null, M = [], P = {}, tab = HS[location.hash.slice(1)] || "m", mode = "login", pend = false, busy = false;
+const HS = { home: "h", matches: "m", tables: "t", leaderboard: "r", picks: "p", tips: "x", news: "n", transfers: "f" };
+let fb, db, auth, user = null, M = [], P = {}, tab = HS[location.hash.slice(1)] || "h", mode = "login", pend = false, busy = false;
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const fmt = d => new Date(d).toLocaleString([], { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 const FT = () => M.filter(m => m.status == "FT");
@@ -64,7 +66,7 @@ const row = m => `<div class="mrow" data-id="${m.id}"><div class="tm">${nm(m.hom
 const banner = () => user ? "" : `<div class="welcome"><img src="logo.jpg" alt="Pitch Prophet" width="88" height="88"><div><b>Predict. Analyse. Win.</b><p>Pick the scores, beat your friends and climb the leaderboard. Free to play.</p><button class="btn btn-accent btn-sm" id="join">Sign up free</button></div></div>`;
 const vm = () => {
   const n = Date.now(), up = M.filter(m => m.status != "FT" && m.date > n), wait = M.filter(m => m.status != "FT" && m.date <= n && n - m.date < 3 * 864e5);
-  return banner() + N.breaking() + strip() + dailyCard() + hero() + N.latest() + TR.home() + `<h3 class="sec">Upcoming</h3>${up.map(row).join("") || "<p class='text-secondary'>No upcoming matches.</p>"}${wait.length ? `<h3 class="sec">Played, awaiting final score</h3>${wait.map(row).join("")}` : ""}<h3 class="sec">Recent results</h3>${FT().reverse().slice(0, 8).map(row).join("")}`;
+  return N.breaking() + strip() + dailyCard() + hero() + `<h3 class="sec">Upcoming</h3>${up.map(row).join("") || "<p class='text-secondary'>No upcoming matches.</p>"}${wait.length ? `<h3 class="sec">Played, awaiting final score</h3>${wait.map(row).join("")}` : ""}<h3 class="sec">Recent results</h3>${FT().reverse().slice(0, 8).map(row).join("")}`;
 };
 const vt = () => [...new Set(M.map(m => m.comp))].map(c => `<h3 class="sec">${esc(c)}</h3><table class="table table-sm align-middle"><thead><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr></thead><tbody>${tbl(c).map((r, i) => `<tr><td>${i + 1}</td><td>${nm(r.t)}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf - r.ga}</td><td><b>${r.pts}</b></td></tr>`).join("")}</tbody></table>`).join("");
 const BADGE = {
@@ -114,14 +116,19 @@ async function openProfile(uid) {
 }
 const vp = () => !user ? "<p class='text-secondary mt-3'>Log in to make and view your predictions.</p>" : (Object.values(P).map(p => M.find(m => m.id == p.matchId)).filter(Boolean).map(row).join("") || "<p class='text-secondary mt-3'>No predictions yet. Open a match to make one.</p>");
 async function render() {
-  if (tab == "m" || tab == "n" || tab == "f") await Promise.all([N.ensure(), TR.ensure()]);
-  $("#view").innerHTML = await ({ m: vm, t: vt, r: vr, p: vp, x: () => T.view(), n: () => N.view(), f: () => TR.view() }[tab])();
+  if (tab == "h" || tab == "m" || tab == "n" || tab == "f") await Promise.all([N.ensure(), TR.ensure()]);
+  $("#view").innerHTML = await ({ m: vm, t: vt, r: vr, p: vp, x: () => T.view(), n: () => N.view(), f: () => TR.view(), v: () => PV.view(), h: () => HOME.view() }[tab])();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.t == tab));
 }
 const ui = () => { $("#authBtn").textContent = user ? "👤 " + user.name : "Log in"; };
 const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
 const N = initNews({ live, esc, $, fb: () => fb, db: () => db, render: () => render() });
 const TR = initTransfers({ live, esc, $, fb: () => fb, db: () => db, render: () => render(), news: N });
+const PV = initPreview({ esc, $, M: () => M, P: () => P, user: () => user, save, render: () => render(), signup: () => { setMode("signup"); modal("#am").show(); }, fmt, mine, gf, rs, h2h, tbl, isDaily });
+const HOME = initHome({ M: () => M, P: () => P, user: () => user, esc, fmt, row, hero, dailyCard, strip, tbl, isDaily, render: () => render(), N, TR });
+function route() { const mm = /^#match-(.+)$/.exec(location.hash); if (mm) { PV.set(decodeURIComponent(mm[1])); tab = "v"; } else tab = HS[location.hash.slice(1)] || tab; }
+if (/^#match-/.test(location.hash)) route();
+window.addEventListener("hashchange", () => { const was = tab, wasId = PV.id(); route(); if (tab != was || PV.id() != wasId) render(); });
 const T = initTips({ live, esc, fmt, $, fb: () => fb, db: () => db, user: () => user, M: () => M, modal, render: () => render(), login: () => { setMode("login"); modal("#am").show(); } });
 
 function lines(t) {
@@ -133,7 +140,7 @@ function openM(id) {
   $("#mt").textContent = `${m.home} v ${m.away}`;
   $("#mb").innerHTML = (m.status == "FT" ? `<div class="fs-3 text-center fw-semibold">${m.hg} – ${m.ag}</div>` : `<div class="text-center text-secondary small mb-2">${m.comp} · ${fmt(m.date)}</div>`) +
     (open ? `<div class="pick d-flex justify-content-center align-items-center gap-2 my-3"><input id="ph" type="number" min="0" max="20" class="form-control" value="${p ? p.h : ""}" aria-label="${esc(m.home)} goals"><span>–</span><input id="pa" type="number" min="0" max="20" class="form-control" value="${p ? p.a : ""}" aria-label="${esc(m.away)} goals"></div><button class="btn btn-accent w-100" id="sv" data-id="${id}">${p ? "Update prediction" : "Save prediction"}</button><div class="small text-danger mt-1" id="pe"></div>${p ? `<a class="btn btn-outline-light w-100 mt-2" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent("My pick: " + m.home + " " + p.h + "–" + p.a + " " + m.away + " on Pitch Prophet. Beat me: " + location.href.split("#")[0])}">Share on WhatsApp</a>` : ""}` : `<p class="small text-secondary text-center">Predictions are closed for this match.</p>`) +
-    `<h3 class="sec">Form (last 5)</h3>${lines(m.home)}${lines(m.away)}<h3 class="sec">Head to head</h3>` +
+    `<button class="btn btn-outline-light w-100 mt-3" data-pv="${id}">Open the full match preview →</button><h3 class="sec">Form (last 5)</h3>${lines(m.home)}${lines(m.away)}<h3 class="sec">Head to head</h3>` +
     (h.length ? `<div class="small mb-2">${esc(m.home)} ${w(m.home)} wins · ${h.length - w(m.home) - w(m.away)} draws · ${esc(m.away)} ${w(m.away)} wins</div>` + h.slice(0, 5).map(x => `<div class="fr"><span>${new Date(x.date).toLocaleDateString([], { day: "numeric", month: "short", year: "2-digit" })}</span><span>${esc(x.home)} v ${esc(x.away)}</span><span>${x.hg}–${x.ag}</span></div>`).join("") : "<div class='fr'>No previous meetings</div>");
   modal("#mm").show();
 }
@@ -173,6 +180,8 @@ async function del() {
   } catch (x) { $("#dme").textContent = MSG[x.code] || "Could not delete. Check your password and try again."; }
 }
 document.addEventListener("click", async e => {
+  if (await HOME.handle(e)) return;
+  if (await PV.handle(e)) return;
   if (await N.handle(e)) return;
   if (await TR.handle(e)) return;
   if (await T.handle(e)) return;
@@ -186,6 +195,7 @@ document.addEventListener("click", async e => {
   } else if (e.target.closest("[data-lb]")) { lb = e.target.closest("[data-lb]").dataset.lb; render(); }
   else if (e.target.closest("[data-u]")) openProfile(e.target.closest("[data-u]").dataset.u);
   else if (e.target.closest("#mp")) { modal("#sm").hide(); openProfile(user.uid); }
+  else if (e.target.closest("[data-pv]")) { const k = e.target.closest("[data-pv]").dataset.pv; PV.set(k); tab = "v"; location.hash = "match-" + k; modal("#mm").hide(); render(); window.scrollTo(0, 0); }
   else if (r) openM(r.dataset.id);
   else if (e.target.closest("#authBtn")) {
     if (user) openAcct();
