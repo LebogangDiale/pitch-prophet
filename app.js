@@ -119,6 +119,7 @@ async function render() {
   if (tab == "h" || tab == "m" || tab == "n" || tab == "f") await Promise.all([N.ensure(), TR.ensure()]);
   $("#view").innerHTML = await ({ m: vm, t: vt, r: vr, p: vp, x: () => T.view(), n: () => N.view(), f: () => TR.view(), v: () => PV.view(), h: () => HOME.view() }[tab])();
   document.querySelectorAll("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.t == tab));
+  const on = document.querySelector("#tabs .active"); if (on && on.scrollIntoView) on.scrollIntoView({ inline: "center", block: "nearest" }); // keep the open tab visible in the scrolling tab bar
 }
 const ui = () => { $("#authBtn").textContent = user ? "👤 " + user.name : "Log in"; };
 const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
