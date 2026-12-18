@@ -8,7 +8,7 @@ export function initPreview(c) {
   const stats = t => { const s = { n: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0, cs: 0, fts: 0 }; c.mine(t).forEach(m => { const [g, a] = c.gf(m, t), r = c.rs(m, t); s.n++; r == "W" ? s.w++ : r == "D" ? s.d++ : s.l++; s.gf += g; s.ga += a; if (!a) s.cs++; if (!g) s.fts++; }); return s; };
   const split = (t, home) => { let w = 0, d = 0, l = 0; const L = c.mine(t).filter(m => (m.home == t) == home); L.forEach(m => { const r = c.rs(m, t); r == "W" ? w++ : r == "D" ? d++ : l++; }); return L.length ? `${w}W ${d}D ${l}L` : "–"; };
   const formLines = t => `<div class="fw-semibold small mt-2">${esc(t)}</div>` + (c.mine(t).slice(0, 5).map(x => { const [g, a] = c.gf(x, t), r = c.rs(x, t); return `<div class="fr"><i class="dt ${r}">${r}</i><span>${x.home == t ? "vs " + esc(x.away) : "at " + esc(x.home)}</span><span>${g}–${a}</span></div>`; }).join("") || "<div class='fr'>No results yet</div>");
-  function analysis(m) {
+  function analysis(m, formOnly) {
     const out = [];
     for (const t of [m.home, m.away]) {
       const L = c.mine(t).slice(0, 5); if (L.length < 3) continue;
@@ -19,6 +19,7 @@ export function initPreview(c) {
       const cs = L.filter(x => !c.gf(x, t)[1]).length; if (cs >= 3) out.push(`${t} kept a clean sheet in ${cs} of their last ${L.length} matches.`);
       if (L.every(x => c.gf(x, t)[0] > 0)) out.push(`${t} scored in each of their last ${L.length} matches.`);
     }
+    if (formOnly) return out; // static SEO pages: only claims that cannot be skewed by gaps in our history
     const h = c.h2h(m.home, m.away);
     if (h.length >= 2) { const wh = h.filter(x => c.rs(x, m.home) == "W").length, wa = h.filter(x => c.rs(x, m.away) == "W").length; out.push(`In their last ${h.length} meetings, ${m.home} won ${wh}, ${m.away} won ${wa} and ${h.length - wh - wa} ${h.length - wh - wa == 1 ? "was" : "were"} drawn.`); }
     const T = c.tbl(m.comp), ih = T.findIndex(x => x.t == m.home), ia = T.findIndex(x => x.t == m.away);
