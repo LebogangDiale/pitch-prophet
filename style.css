@@ -104,3 +104,5 @@ h3.sec{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--
 .pop{background:var(--card);border:1px solid var(--bs-border-color);border-radius:16px;padding:14px;margin-bottom:10px}
 .tri{display:flex;height:10px;border-radius:99px;overflow:hidden;margin:8px 0;background:#16213a}.tri span{display:block;height:100%}.tri span:nth-child(1){background:var(--ac)}.tri span:nth-child(2){background:#4a5b82}.tri span:nth-child(3){background:#35D07F}
 .hcta{text-align:center;background:linear-gradient(135deg,#16254a,#0e1730);border:1px solid #2b4380;border-radius:18px;padding:20px 16px;margin:18px 0}.hcta p{font-size:13px;color:#c3cde0;margin:4px 0 12px}
+
+h2.sec{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:22px 0 10px;font-weight:700}
