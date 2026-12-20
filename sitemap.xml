@@ -2,10 +2,6 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://pitchprophet.co.za/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>1.0</priority></url>
   <url><loc>https://pitchprophet.co.za/legal.html</loc><lastmod>2026-12-20</lastmod><changefreq>yearly</changefreq><priority>0.3</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/sunderland-v-nottingham-2026-12-13/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/brighton-hove-v-everton-2026-12-13/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/arsenal-v-bournemouth-2026-12-13/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/coventry-city-v-aston-villa-2026-12-13/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/crystal-palace-v-man-united-2026-12-13/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/hull-city-v-tottenham-2026-12-14/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/brentford-v-newcastle-2026-12-19/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
@@ -13,10 +9,9 @@
   <url><loc>https://pitchprophet.co.za/matches/man-city-v-hull-city-2026-12-19/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/bournemouth-v-coventry-city-2026-12-19/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/liverpool-v-tottenham-2026-12-19/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/brighton-hove-v-ipswich-town-2026-12-20/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/nottingham-v-everton-2026-12-20/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/sunderland-v-crystal-palace-2026-12-20/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
-  <url><loc>https://pitchprophet.co.za/matches/arsenal-v-man-united-2026-12-20/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://pitchprophet.co.za/matches/brighton-hove-v-ipswich-town-2026-12-20/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
+  <url><loc>https://pitchprophet.co.za/matches/nottingham-v-everton-2026-12-20/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
+  <url><loc>https://pitchprophet.co.za/matches/sunderland-v-crystal-palace-2026-12-20/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.4</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/chelsea-v-aston-villa-2026-12-21/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/aston-villa-v-leeds-united-2026-12-26/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/everton-v-sunderland-2026-12-26/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
@@ -46,5 +41,7 @@
   <url><loc>https://pitchprophet.co.za/matches/liverpool-v-coventry-city-2027-01-02/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/nottingham-v-fulham-2027-01-02/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/bournemouth-v-aston-villa-2027-01-02/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://pitchprophet.co.za/matches/chelsea-v-newcastle-2027-01-03/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
+  <url><loc>https://pitchprophet.co.za/matches/man-city-v-tottenham-2027-01-03/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.7</priority></url>
   <url><loc>https://pitchprophet.co.za/matches/</loc><lastmod>2026-12-20</lastmod><changefreq>daily</changefreq><priority>0.8</priority></url>
 </urlset>
