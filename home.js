@@ -18,6 +18,7 @@ export function initHome(c) {
     const parts = [
       c.N.breaking(), c.dailyCard(), c.hero(),
       up.length ? `<h3 class="sec">Upcoming fixtures</h3><div class="hscroll">${up.slice(0, 8).map(fx).join("")}</div>` : "",
+      c.follow ? c.follow.home() : "",
       c.N.home(),
       pop.length ? `<h3 class="sec">Popular predictions</h3>${pop.map(popCard).join("")}` : "",
       fin.length ? `<h3 class="sec">Latest results</h3>${fin.slice(0, 5).map(c.row).join("")}<button class="pill mb-2" data-t="m">All matches →</button>` : "",
