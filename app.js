@@ -4,6 +4,7 @@ import { initNews } from "./news.js";
 import { initTransfers } from "./transfers.js";
 import { initPreview } from "./preview.js";
 import { initHome } from "./home.js";
+import { initFollow } from "./follow.js";
 const live = !C.apiKey.startsWith("YOUR"), $ = s => document.querySelector(s), H = 36e5, DAY = 864e5;
 const HS = { home: "h", matches: "m", tables: "t", leaderboard: "r", picks: "p", tips: "x", news: "n", transfers: "f" };
 let fb, db, auth, user = null, M = [], P = {}, tab = HS[location.hash.slice(1)] || "h", mode = "login", pend = false, busy = false;
@@ -123,10 +124,12 @@ async function render() {
 }
 const ui = () => { $("#authBtn").textContent = user ? "👤 " + user.name : "Log in"; };
 const modal = id => bootstrap.Modal.getOrCreateInstance($(id));
-const N = initNews({ live, esc, $, fb: () => fb, db: () => db, render: () => render() });
+let N;
+const FOL = initFollow({ live, esc, fmt, fb: () => fb, db: () => db, M: () => M, news: () => N, render: () => render() });
+N = initNews({ live, esc, $, fb: () => fb, db: () => db, render: () => render(), follow: FOL, tab: () => tab, go: k => { tab = k; location.hash = Object.keys(HS).find(x => HS[x] == k); render(); window.scrollTo(0, 0); } });
 const TR = initTransfers({ live, esc, $, fb: () => fb, db: () => db, render: () => render(), news: N });
-const PV = initPreview({ esc, $, M: () => M, P: () => P, user: () => user, save, render: () => render(), signup: () => { setMode("signup"); modal("#am").show(); }, fmt, mine, gf, rs, h2h, tbl, isDaily });
-const HOME = initHome({ M: () => M, P: () => P, user: () => user, esc, fmt, row, hero, dailyCard, strip, tbl, isDaily, render: () => render(), N, TR });
+const PV = initPreview({ follow: FOL, esc, $, M: () => M, P: () => P, user: () => user, save, render: () => render(), signup: () => { setMode("signup"); modal("#am").show(); }, fmt, mine, gf, rs, h2h, tbl, isDaily });
+const HOME = initHome({ follow: FOL, M: () => M, P: () => P, user: () => user, esc, fmt, row, hero, dailyCard, strip, tbl, isDaily, render: () => render(), N, TR });
 function route() { const mm = /^#match-(.+)$/.exec(location.hash); if (mm) { PV.set(decodeURIComponent(mm[1])); tab = "v"; } else tab = HS[location.hash.slice(1)] || tab; }
 if (/^#match-/.test(location.hash)) route();
 window.addEventListener("hashchange", () => { const was = tab, wasId = PV.id(); route(); if (tab != was || PV.id() != wasId) render(); });
@@ -171,7 +174,7 @@ async function del() {
       await (isG() ? fb.reauthenticateWithPopup(u, new fb.GoogleAuthProvider()) : fb.reauthenticateWithCredential(u, fb.EmailAuthProvider.credential(u.email, pw)));
       const s = await fb.getDocs(fb.query(fb.collection(db, "predictions"), fb.where("uid", "==", u.uid)));
       await Promise.all(s.docs.map(d => fb.deleteDoc(d.ref)));
-      await Promise.allSettled(boardKeys().map(k => fb.deleteDoc(fb.doc(db, "boards", k, "entries", u.uid))));
+      await Promise.allSettled([...boardKeys().map(k => fb.deleteDoc(fb.doc(db, "boards", k, "entries", u.uid))), fb.deleteDoc(fb.doc(db, "prefs", u.uid))]);
       for (const [col, f] of [["tips", "by"], ["tipLikes", "uid"], ["reports", "by"]]) { const q = await fb.getDocs(fb.query(fb.collection(db, col), fb.where(f, "==", u.uid))); await Promise.allSettled(q.docs.map(d => fb.deleteDoc(d.ref))); }
       await fb.deleteDoc(fb.doc(db, "tipsters", u.uid)).catch(() => { });
       await fb.deleteDoc(fb.doc(db, "users", u.uid));
@@ -181,6 +184,7 @@ async function del() {
   } catch (x) { $("#dme").textContent = MSG[x.code] || "Could not delete. Check your password and try again."; }
 }
 document.addEventListener("click", async e => {
+  if (await FOL.handle(e)) return;
   if (await HOME.handle(e)) return;
   if (await PV.handle(e)) return;
   if (await N.handle(e)) return;
@@ -225,7 +229,7 @@ $("#af").addEventListener("submit", async e => {
     }
     if (mode == "signup" && (!$("#age").checked || un.length < 3)) throw Error("Choose a username (3+ characters) and confirm you are 18+.");
     if (live) {
-      if (mode == "signup") { busy = true; try { const c = await fb.createUserWithEmailAndPassword(auth, em, pw); await fb.setDoc(fb.doc(db, "users", c.user.uid), { username: un, points: 0, created: Date.now() }); user = { uid: c.user.uid, name: un }; ui(); render(); } finally { busy = false; } }
+      if (mode == "signup") { busy = true; try { const c = await fb.createUserWithEmailAndPassword(auth, em, pw); await fb.setDoc(fb.doc(db, "users", c.user.uid), { username: un, points: 0, created: Date.now() }); user = { uid: c.user.uid, name: un }; FOL.setUser(c.user.uid); ui(); render(); } finally { busy = false; } }
       else await fb.signInWithEmailAndPassword(auth, em, pw);
     } else { user = { uid: "demo", name: un || "demo" }; await loadP(); ui(); render(); }
     modal("#am").hide();
@@ -246,6 +250,7 @@ $("#af").addEventListener("submit", async e => {
       if (!s.exists()) { pend = true; setMode("profile"); modal("#am").show(); }
       else { user.admin = (await fb.getDoc(fb.doc(db, "admins", u.uid))).exists(); modal("#am").hide(); }
     }
+    await FOL.setUser(user && !pend ? user.uid : null);
     await loadP(); ui(); render();
   });
   else { await loadP(); ui(); render(); }
