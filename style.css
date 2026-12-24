@@ -72,7 +72,7 @@ h3.sec{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--
 .gate{background:var(--card);border:1px solid var(--bs-border-color);border-radius:16px;padding:18px;margin-bottom:12px}.gate p{font-size:14px;color:var(--mut)}
 
 .pills.scroll{overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.pills.scroll .pill{white-space:nowrap}
-.news{display:flex;gap:12px;background:var(--card);border:1px solid var(--bs-border-color);border-radius:14px;padding:12px;margin-bottom:10px;text-decoration:none;color:inherit}
+.news{display:flex;gap:10px;background:var(--card);border:1px solid var(--bs-border-color);border-radius:14px;padding:12px;margin-bottom:10px;color:inherit}
 .news:hover{border-color:#34508f;color:inherit}
 .nt{width:52px;height:52px;border-radius:12px;background:#16213a;border:1px solid #2a3a5e;display:flex;align-items:center;justify-content:center;font-size:24px;flex:none}
 .nb{min-width:0;flex:1}.nh{font-weight:600;font-size:15px;line-height:1.3;margin:4px 0}.ns{font-size:13px;color:#c3cde0}.nf{font-size:11px;color:var(--mut)}
@@ -106,3 +106,8 @@ h3.sec{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--
 .hcta{text-align:center;background:linear-gradient(135deg,#16254a,#0e1730);border:1px solid #2b4380;border-radius:18px;padding:20px 16px;margin:18px 0}.hcta p{font-size:13px;color:#c3cde0;margin:4px 0 12px}
 
 h2.sec{font-size:12px;text-transform:uppercase;letter-spacing:.09em;color:var(--mut);margin:22px 0 10px;font-weight:700}
+
+.nl{display:flex;gap:12px;flex:1;min-width:0;text-decoration:none;color:inherit}.nl:hover{color:inherit}
+.sv{flex:none;align-self:flex-start;font-size:11px;font-weight:600;padding:4px 10px;border-radius:999px;border:1px solid var(--bs-border-color);background:none;color:var(--mut)}.sv.on{color:var(--ac);border-color:var(--ac)}
+.fpanel,.myteam{background:var(--card);border:1px solid var(--bs-border-color);border-radius:14px;padding:12px;margin-bottom:12px}.myteam{margin-bottom:10px}
+.fchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font-size:12px;padding:5px 11px;border-radius:999px;border:1px solid var(--bs-border-color);background:#0e1730;color:#c3cde0}.chip.on{border-color:var(--ac);color:var(--ac)}
